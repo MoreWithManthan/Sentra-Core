@@ -1,136 +1,65 @@
-/**
- * Custom hooks for API calls
- */
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 
-/**
- * Hook for API calls with loading and error states
- */
 export function useApi() {
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
+  const [error,   setError]   = useState(null);
 
-  const call = useCallback(async (apiFunction, ...args) => {
-    setLoading(true);
-    setError(null);
+  const call = useCallback(async (fn, ...args) => {
+    setLoading(true); setError(null);
     try {
-      const result = await apiFunction(...args);
-      return result;
-    } catch (err) {
-      const errorMessage = err.message || 'An unknown error occurred';
-      setError(errorMessage);
-      console.error('API Error:', errorMessage, err);
-      throw err;
+      const r = await fn(...args);
+      return r;
+    } catch (e) {
+      setError(e.message);
+      throw e;
     } finally {
       setLoading(false);
     }
   }, []);
 
-  const clearError = useCallback(() => setError(null), []);
-
-  return {
-    loading,
-    error,
-    call,
-    clearError
-  };
+  return { loading, error, call };
 }
 
 /**
- * Hook for polling data at intervals
+ * Polls fn every `interval` ms while `enabled` is true.
+ * Key stability fix: on error, keeps the last good data instead of clearing it.
+ * Only shows the error state after 3 consecutive failures.
  */
-export function usePolling(apiFunction, interval = 3000, enabled = true) {
-  const [data, setData] = useState(null);
+export function usePolling(fn, interval = 3000, enabled = true) {
+  const [data,    setData]    = useState(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
-  const { call } = useApi();
+  const [error,   setError]   = useState(null);
+  const mounted   = useRef(true);
+  const failures  = useRef(0);
+
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
 
   useEffect(() => {
     if (!enabled) return;
 
-    let intervalId;
-    let mounted = true;
-
-    const fetchData = async () => {
+    const tick = async () => {
+      setLoading(true);
       try {
-        setLoading(true);
-        const result = await call(apiFunction);
-        if (mounted) {
-          setData(result);
-          setError(null);
-        }
-      } catch (err) {
-        if (mounted) {
-          setError(err.message);
-        }
+        const res = await fn();
+        if (!mounted.current) return;
+        setData(res);
+        setError(null);
+        failures.current = 0;
+      } catch (e) {
+        if (!mounted.current) return;
+        failures.current += 1;
+        // Only surface error after 3 consecutive failures to avoid flicker
+        if (failures.current >= 3) setError(e.message);
+        // Crucially: do NOT clear data — keep showing last good values
       } finally {
-        if (mounted) {
-          setLoading(false);
-        }
+        if (mounted.current) setLoading(false);
       }
     };
 
-    // Initial fetch
-    fetchData();
-
-    // Set up polling
-    intervalId = setInterval(fetchData, interval);
-
-    return () => {
-      mounted = false;
-      clearInterval(intervalId);
-    };
-  }, [apiFunction, interval, enabled, call]);
+    tick();
+    const id = setInterval(tick, interval);
+    return () => clearInterval(id);
+  }, [fn, interval, enabled]);
 
   return { data, loading, error };
-}
-
-/**
- * Hook for managing async operations
- */
-export function useAsync(asyncFunction, immediate = true) {
-  const [status, setStatus] = useState('idle');
-  const [data, setData] = useState(null);
-  const [error, setError] = useState(null);
-
-  const execute = useCallback(async () => {
-    setStatus('pending');
-    setData(null);
-    setError(null);
-    try {
-      const response = await asyncFunction();
-      setData(response);
-      setStatus('success');
-      return response;
-    } catch (error) {
-      setError(error);
-      setStatus('error');
-      throw error;
-    }
-  }, [asyncFunction]);
-
-  useEffect(() => {
-    if (immediate) {
-      execute();
-    }
-  }, [execute, immediate]);
-
-  return { execute, status, data, error };
-}
-
-/**
- * Hook for debouncing values
- */
-export function useDebounce(value, delay = 500) {
-  const [debouncedValue, setDebouncedValue] = useState(value);
-
-  useEffect(() => {
-    const handler = setTimeout(() => {
-      setDebouncedValue(value);
-    }, delay);
-
-    return () => clearTimeout(handler);
-  }, [value, delay]);
-
-  return debouncedValue;
 }

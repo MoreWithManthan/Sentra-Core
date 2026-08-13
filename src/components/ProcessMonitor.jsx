@@ -1,81 +1,69 @@
-/**
- * Process Monitor Panel Component
- */
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 
-export function ProcessMonitor({ processes, loading, error }) {
-  if (error) {
-    return (
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        className="text-xs text-red-400 p-3 bg-red-500/10 rounded-xl border border-red-500/20 flex items-center gap-2"
-      >
-        <span>⚠️</span> {error}
-      </motion.div>
-    );
-  }
+function cpuColor(p) {
+  return p > 60 ? 'var(--danger)' : p > 30 ? 'var(--warn)' : 'var(--accent)';
+}
+
+function Row({ proc, index }) {
+  const c = cpuColor(proc.cpu_percent);
+  return (
+    <motion.div
+      initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }}
+      transition={{ delay: index * 0.02 }}
+      className="flex flex-col gap-1 px-3 py-2 rounded-xl"
+      style={{ background: 'var(--surface-2)', border: '1px solid var(--border)' }}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11px] font-mono truncate" style={{ color: 'var(--text)' }} title={proc.name}>
+          {proc.name}
+        </span>
+        <span className="text-[11px] font-bold font-mono flex-shrink-0" style={{ color: c }}>
+          {proc.cpu_percent.toFixed(1)}%
+        </span>
+      </div>
+      <div className="h-[3px] rounded-full overflow-hidden" style={{ background: 'var(--surface-3)' }}>
+        <motion.div
+          initial={{ width: 0 }} animate={{ width: `${Math.min(proc.cpu_percent, 100)}%` }}
+          transition={{ duration: 0.4, ease: 'easeOut' }}
+          className="h-full rounded-full"
+          style={{ background: c, boxShadow: `0 0 6px ${c}88` }}
+        />
+      </div>
+    </motion.div>
+  );
+}
+
+/**
+ * This component does not manage its own scroll — the parent Panel
+ * wrapper owns vertical scrolling for every tab.
+ */
+export function ProcessMonitor({ processes, error }) {
+  const list = processes || [];
 
   return (
-    <div className="space-y-2">
-      {loading && processes?.length === 0 && (
-        <div className="text-xs text-slate-500 animate-pulse flex items-center gap-2">
-          <div className="w-2 h-2 bg-slate-500 rounded-full animate-bounce" />
-          Loading processes...
-        </div>
+    <div className="flex flex-col gap-2">
+      {error && (
+        <p className="text-[10px] px-2 py-1.5 rounded-lg" style={{ background: 'var(--danger-dim)', color: 'var(--danger)' }}>
+          {error}
+        </p>
       )}
-      
       <AnimatePresence mode="popLayout">
-        {processes?.map((proc, index) => (
-          <motion.div
-            key={proc.name}
-            initial={{ opacity: 0, y: -10, height: 0 }}
-            animate={{ opacity: 1, y: 0, height: 'auto' }}
-            exit={{ opacity: 0, y: -10, height: 0 }}
-            transition={{ duration: 0.2, delay: index * 0.02 }}
-            className="p-3 mb-2 bg-white/5 hover:bg-white/10 rounded-xl border border-white/5 flex flex-col gap-2 transition-all duration-300 overflow-hidden"
-          >
-            <div className="flex justify-between items-center text-xs font-mono">
-              <span 
-                className="text-slate-200 truncate max-w-[150px]"
-                title={proc.name}
-              >
-                {proc.name}
-              </span>
-              <span className={`font-bold transition-colors duration-500 ${
-                proc.cpu_percent > 50 ? 'text-red-400' :
-                proc.cpu_percent > 25 ? 'text-yellow-400' :
-                'text-sentra-accent'
-              }`}>
-                {proc.cpu_percent}%
-              </span>
+        {list.length > 0
+          ? list.map((p, i) => <Row key={p.name} proc={p} index={i} />)
+          : !error && (
+            <div className="flex gap-1 justify-center py-6">
+              {[0,1,2].map(i => (
+                <motion.div key={i} className="w-1.5 h-1.5 rounded-full"
+                  style={{ background: 'var(--accent)' }}
+                  animate={{ opacity: [0.3,1,0.3], y: [0,-4,0] }}
+                  transition={{ duration: 1, repeat: Infinity, delay: i * 0.2 }}
+                />
+              ))}
             </div>
-            <div className="w-full h-1 bg-white/5 rounded-full overflow-hidden">
-              <motion.div
-                initial={{ width: 0 }}
-                animate={{ width: `${Math.min(proc.cpu_percent, 100)}%` }}
-                transition={{ duration: 0.5, ease: 'easeOut' }}
-                className={`h-full transition-colors duration-500 ${
-                  proc.cpu_percent > 50 ? 'bg-red-500 shadow-lg shadow-red-500/50' :
-                  proc.cpu_percent > 25 ? 'bg-yellow-500 shadow-lg shadow-yellow-500/50' :
-                  'bg-sentra-accent shadow-glow'
-                }`}
-              />
-            </div>
-          </motion.div>
-        ))}
+          )
+        }
       </AnimatePresence>
-      
-      {!loading && (!processes || processes.length === 0) && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          className="text-xs text-slate-600 text-center py-4"
-        >
-          No processes detected
-        </motion.div>
-      )}
     </div>
   );
 }

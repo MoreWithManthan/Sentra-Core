@@ -1,54 +1,50 @@
-/**
- * Error Boundary component for catching React errors
- */
 import React from 'react';
 
 export class ErrorBoundary extends React.Component {
-  constructor(props) {
-    super(props);
-    this.state = { hasError: false, error: null, errorInfo: null };
-  }
+  state = { error: null };
 
-  static getDerivedStateFromError(error) {
-    return { hasError: true, error };
-  }
-
-  componentDidCatch(error, errorInfo) {
-    this.setState({ errorInfo });
-    console.error('Error caught by boundary:', error, errorInfo);
-  }
-
-  resetError = () => {
-    this.setState({ hasError: false, error: null, errorInfo: null });
-  };
+  static getDerivedStateFromError(error) { return { error }; }
+  componentDidCatch(e, info) { console.error('ErrorBoundary caught:', e, info); }
 
   render() {
-    if (this.state.hasError) {
+    if (this.state.error) {
       return (
-        <div className="h-screen w-full flex items-center justify-center bg-sentra-bg text-white p-6">
-          <div className="bg-sentra-glass border border-red-500/50 rounded-2xl p-8 max-w-md">
-            <h2 className="text-2xl font-black text-red-500 mb-4">⚠️ SYSTEM ERROR</h2>
-            <p className="text-sm text-slate-300 mb-2 font-mono">
+        <div
+          className="h-screen w-full flex items-center justify-center p-6"
+          style={{ background: 'var(--bg)' }}
+        >
+          <div
+            className="max-w-md w-full p-8 rounded-2xl"
+            style={{ background: 'var(--surface)', border: '1px solid rgba(248,113,113,0.3)' }}
+          >
+            <div className="flex items-center gap-3 mb-4">
+              <div
+                className="w-9 h-9 rounded-xl flex items-center justify-center text-lg"
+                style={{ background: 'var(--danger-dim)', border: '1px solid rgba(248,113,113,0.25)' }}
+              >
+                ⚠️
+              </div>
+              <h2 className="text-sm font-black uppercase tracking-wider" style={{ color: 'var(--danger)' }}>
+                Render Error
+              </h2>
+            </div>
+
+            <p className="text-xs font-mono mb-4" style={{ color: 'var(--text-2)' }}>
               {this.state.error?.message}
             </p>
-            {this.state.errorInfo && (
-              <details className="text-xs text-slate-500 mb-4 bg-black/30 p-2 rounded overflow-auto max-h-32">
-                <summary className="cursor-pointer">Stack Trace</summary>
-                <pre className="mt-2 text-[10px]">
-                  {this.state.errorInfo.componentStack}
-                </pre>
-              </details>
-            )}
+
             <div className="flex gap-2">
               <button
-                onClick={this.resetError}
-                className="flex-1 px-4 py-2 bg-red-500/10 border border-red-500/40 text-red-500 rounded-xl hover:bg-red-500/20 transition-all duration-300"
+                onClick={() => this.setState({ error: null })}
+                className="flex-1 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all"
+                style={{ background: 'var(--danger-dim)', border: '1px solid rgba(248,113,113,0.25)', color: 'var(--danger)' }}
               >
                 Retry
               </button>
               <button
                 onClick={() => window.location.reload()}
-                className="flex-1 px-4 py-2 bg-slate-500/10 border border-slate-500/40 text-slate-300 rounded-xl hover:bg-slate-500/20 transition-all duration-300"
+                className="flex-1 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all"
+                style={{ background: 'var(--surface-2)', border: '1px solid var(--border)', color: 'var(--text-2)' }}
               >
                 Reload
               </button>
@@ -57,7 +53,6 @@ export class ErrorBoundary extends React.Component {
         </div>
       );
     }
-
     return this.props.children;
   }
 }

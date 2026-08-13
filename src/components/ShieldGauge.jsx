@@ -1,76 +1,105 @@
-/**
- * Shield Health Gauge Component
- */
 import React from 'react';
+import { motion } from 'framer-motion';
 import { CircularProgressbar, buildStyles } from 'react-circular-progressbar';
 import 'react-circular-progressbar/dist/styles.css';
-import { motion } from 'framer-motion';
 
-export function ShieldGauge({ score = 100, status = 'Optimal', scanComplete = false }) {
-  const getStatusColor = () => {
-    if (score >= 80) return 'text-green-400';
-    if (score >= 60) return 'text-yellow-400';
-    if (score >= 40) return 'text-orange-400';
-    return 'text-red-400';
-  };
+const LEVELS = [
+  { min: 80, color: '#4ade80', label: 'Protected',  bg: 'var(--safe-dim)' },
+  { min: 60, color: '#fbbf24', label: 'Caution',    bg: 'var(--warn-dim)' },
+  { min: 40, color: '#fb923c', label: 'At Risk',    bg: 'rgba(251,146,60,0.12)' },
+  { min: 0,  color: '#f87171', label: 'Critical',   bg: 'var(--danger-dim)' },
+];
 
-  const getGaugeColor = () => {
-    if (score >= 80) return '#22c55e';
-    if (score >= 60) return '#eab308';
-    if (score >= 40) return '#f97316';
-    return '#ef4444';
-  };
+function getLevel(score) {
+  return LEVELS.find(l => score >= l.min) ?? LEVELS[LEVELS.length - 1];
+}
 
-  const getStatusLabel = () => {
-    if (score >= 80) return '✅ Safe';
-    if (score >= 60) return '⚠️ Caution';
-    if (score >= 40) return '🔴 Warning';
-    return '🚨 Critical';
-  };
+export function ShieldGauge({ score = 100, scanComplete = false, scanning = false }) {
+  const level = getLevel(Math.round(score));
 
   return (
-    <motion.div
-      initial={{ opacity: 0, scale: 0.9 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{ duration: 0.5 }}
-      className="flex gap-8 items-center bg-black/20 border border-white/5 p-6 rounded-3xl hover:border-white/10 transition-all duration-300"
+    <div
+      className="flex items-center gap-6 p-5 rounded-2xl"
+      style={{ background: level.bg, border: `1px solid ${level.color}22` }}
     >
-      <div className="w-24 h-24 flex-shrink-0">
+      {/* Gauge with optional scan ring */}
+      <div className="relative flex-shrink-0 w-20 h-20">
+        {/* Rotating scan ring (during scan) */}
+        {scanning && (
+          <motion.div
+            className="absolute inset-0 rounded-full animate-scan"
+            style={{
+              border: '2px solid transparent',
+              borderTopColor: 'var(--accent)',
+              borderRightColor: 'var(--accent)',
+              opacity: 0.6,
+              margin: '-4px',
+            }}
+          />
+        )}
+
+        {/* Pulse ring (after scan complete) */}
+        {!scanning && scanComplete && (
+          <motion.div
+            className="absolute inset-0 rounded-full animate-pulse-ring"
+            style={{
+              border: `1px solid ${level.color}66`,
+              margin: '-6px',
+            }}
+          />
+        )}
+
         <CircularProgressbar
           value={Math.round(score)}
-          text={`${Math.round(score)}%`}
+          text={`${Math.round(score)}`}
           styles={buildStyles({
-            pathColor: getGaugeColor(),
-            textColor: '#fff',
+            pathColor: level.color,
+            textColor: level.color,
             trailColor: 'rgba(255,255,255,0.05)',
-            pathTransitionDuration: 0.5,
-            textSize: '20px',
-            strokeLinecap: 'round'
+            pathTransitionDuration: 0.8,
+            textSize: '24px',
+            strokeLinecap: 'round',
           })}
         />
       </div>
-      
-      <motion.div
-        initial={{ opacity: 0, x: -10 }}
-        animate={{ opacity: 1, x: 0 }}
-        transition={{ delay: 0.2 }}
-        className="flex-1"
-      >
-        <h3 className="text-xl font-black text-white uppercase tracking-widest">
+
+      {/* Info */}
+      <div className="flex-1">
+        <h3 className="text-[10px] font-bold uppercase tracking-wider2 mb-0.5" style={{ color: 'var(--text-3)' }}>
           Shield Health
         </h3>
         <motion.p
-          key={getStatusLabel()}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          className={`text-xs font-bold uppercase ${getStatusColor()} transition-colors duration-500`}
+          key={level.label}
+          initial={{ opacity: 0, y: -4 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="text-lg font-black"
+          style={{ color: level.color }}
         >
-          {getStatusLabel()}
+          {level.label}
         </motion.p>
-        <p className="text-[10px] text-slate-500 mt-2 uppercase tracking-widest">
-          {scanComplete ? 'Last Scan: Complete' : 'System Integrity Optimal'}
+        <p className="text-[10px] mt-1 font-mono" style={{ color: 'var(--text-3)' }}>
+          {scanning
+            ? 'Scanning in progress…'
+            : scanComplete
+            ? `Last scan complete`
+            : 'No scan run yet'}
         </p>
-      </motion.div>
-    </motion.div>
+      </div>
+
+      {/* Score breakdown (after scan) */}
+      {scanComplete && !scanning && (
+        <motion.div
+          initial={{ opacity: 0, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
+          className="flex flex-col items-end gap-1"
+        >
+          <span className="text-[9px] font-mono uppercase tracking-wider" style={{ color: 'var(--text-3)' }}>Score</span>
+          <span className="text-3xl font-black font-mono leading-none" style={{ color: level.color }}>
+            {Math.round(score)}
+            <span className="text-base" style={{ color: 'var(--text-3)' }}>%</span>
+          </span>
+        </motion.div>
+      )}
+    </div>
   );
 }
